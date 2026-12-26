@@ -20,6 +20,7 @@ import {
 } from '../data/apartmentsContent';
 import type { FacilityItem } from '../data/facilitiesContent';
 import { useSiteContent } from '../context/SiteContentContext';
+import { useApartments } from '../context/ApartmentsContext';
 import { formatOfferDiscount, useOffers } from '../context/OffersContext';
 import { BramFooter } from './BramFooter';
 
@@ -32,20 +33,36 @@ export interface CarsPageProps {
 
 export function CarsPage({ lang, onBookNow }: CarsPageProps) {
   const { content, facilities } = useSiteContent();
+  const { getLocalizedApartments, categories: managedCategories } = useApartments();
   const { getCardOfferForApartment } = useOffers();
   const baseT = APARTMENTS_CONTENT[lang];
+  const liveApartments = useMemo(
+    () => getLocalizedApartments(lang, { onlyEnabled: true }),
+    [getLocalizedApartments, lang]
+  );
   const liveS = content[lang].suites;
+  const dynamicCategories = useMemo(
+    () => [
+      {
+        id: 'all' as ApartmentCategory,
+        label: liveS.categories[0]?.label ?? baseT.categories[0]?.label ?? (lang === 'ar' ? 'الكل' : 'All'),
+      },
+      ...managedCategories.map((c) => ({
+        id: c.id as ApartmentCategory,
+        label: lang === 'ar' ? c.ar : c.en,
+      })),
+    ],
+    [managedCategories, liveS.categories, baseT.categories, lang]
+  );
   const t = {
     ...baseT,
+    items: liveApartments,
     currency: liveS.currency,
     perNight: liveS.perNight,
     header: liveS.header,
     searchPlaceholder: liveS.searchPlaceholder,
     searchClearLabel: liveS.searchClearLabel,
-    categories: baseT.categories.map((cat, idx) => ({
-      ...cat,
-      label: liveS.categories[idx]?.label ?? cat.label,
-    })),
+    categories: dynamicCategories,
     card: {
       ...baseT.card,
       detailsCta: liveS.cardDetailsCta,

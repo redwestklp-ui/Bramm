@@ -11,12 +11,9 @@ export type AdminSectionId =
   | 'calendar'
   | 'apartments'
   | 'pricing'
-  | 'guests'
-  | 'checkinout'
   | 'offers'
   | 'services'
-  | 'content'
-  | 'housekeeping';
+  | 'content';
 
 export interface AdminNavItem {
   id: AdminSectionId;
@@ -38,10 +35,7 @@ export const ADMIN_NAV_ITEMS: AdminNavItem[] = [
   { id: 'reservations', ar: 'الحجوزات', en: 'Reservations', group: 'core', badge: 6 },
   { id: 'calendar', ar: 'تقويم الحجوزات', en: 'Booking Calendar', group: 'core' },
   { id: 'apartments', ar: 'إدارة الشقق', en: 'Apartments', group: 'core' },
-  { id: 'pricing', ar: 'إدارة الأسعار', en: 'Pricing', group: 'core' },
-  { id: 'guests', ar: 'إدارة الضيوف', en: 'Guests', group: 'operations' },
-  { id: 'checkinout', ar: 'تسجيل الدخول والخروج', en: 'Check-in / Out', group: 'operations', badge: 4 },
-  { id: 'housekeeping', ar: 'النظافة والصيانة', en: 'Housekeeping & Maint.', group: 'operations', badge: 3 },
+  { id: 'pricing', ar: 'أسعار الفترات والإغلاق', en: 'Period Pricing & Closures', group: 'core' },
   { id: 'services', ar: 'الخدمات والمرافق', en: 'Services & Facilities', group: 'operations' },
   { id: 'offers', ar: 'العروض والخصومات', en: 'Offers & Discounts', group: 'finance' },
   { id: 'content', ar: 'إدارة محتوى الموقع', en: 'Website Content', group: 'system' },

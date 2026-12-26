@@ -40,7 +40,7 @@ export const FACILITIES_CONTENT: Record<ApartmentLang, FacilitiesDictionary> = {
       description:
         'تتوفر المرافق والخدمات التالية بشكل مستقل عن قيمة حجز الشقة. للاستفسار عن التوفر أو التنسيق المسبق، يسعد فريق الاستقبال بخدمتك على مدار الساعة.',
     },
-    previewNote: 'صور ومواصفات المرافق للعرض التعريفي المؤقت — بدون أي تسعير داخل الموقع.',
+    previewNote: 'صور ومواصفات المرافق للعرض التعريفي — بدون أي تسعير داخل الموقع.',
     items: [
       {
         id: 'indoor-pool',
@@ -138,7 +138,7 @@ export const FACILITIES_CONTENT: Record<ApartmentLang, FacilitiesDictionary> = {
       description:
         'The following facilities and services are offered separately from the apartment stay rate. Please coordinate with our 24-hour front desk for availability and scheduling.',
     },
-    previewNote: 'Temporary showcase photos and overview details — no pricing is displayed here.',
+    previewNote: 'Showcase photos and overview details — no pricing is displayed here.',
     items: [
       {
         id: 'indoor-pool',

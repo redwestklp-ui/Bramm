@@ -137,7 +137,7 @@ export interface SiteSuitesContent {
   };
   searchPlaceholder: string;
   searchClearLabel: string;
-  categories: { id: 'all' | 'studio' | 'one-br' | 'two-br' | 'family'; label: string }[];
+  categories: { id: 'all' | 'studio' | 'one-br' | 'two-br' | 'family' | (string & {}); label: string }[];
   cardDetailsCta: string;
   empty: {
     title: string;
@@ -817,6 +817,9 @@ export interface SiteContentContextValue {
   modifiedCount: number;
   lastSavedAt: string | null;
   saveOverrides: (nextOverrides: ContentOverridesMap) => void;
+  patchOverrides: (patch: Record<string, string | null>) => void;
+  saveFacilities: (nextFacilities: ManagedFacility[]) => void;
+  resetFacilities: () => void;
   saveAll: (nextOverrides: ContentOverridesMap, nextFacilities: ManagedFacility[]) => void;
   resetAll: () => void;
   exportJson: () => string;
@@ -868,6 +871,59 @@ export function SiteContentProvider({ children }: { children: ReactNode }) {
       window.localStorage.setItem(STORAGE_KEY_SAVED_AT, stamp);
     } catch {
       // Ignore storage quota errors gracefully
+    }
+  }, []);
+
+  const patchOverrides = useCallback((patch: Record<string, string | null>) => {
+    setOverrides((prev) => {
+      const merged: ContentOverridesMap = { ...prev };
+      for (const [path, val] of Object.entries(patch)) {
+        if (val === null) {
+          delete merged[path];
+        } else {
+          const defVal = getValueAtPath(DEFAULT_SITE_CONTENT, path);
+          if (val === defVal) delete merged[path];
+          else merged[path] = val;
+        }
+      }
+      const stamp = new Date().toISOString();
+      setLastSavedAt(stamp);
+      try {
+        window.localStorage.setItem(STORAGE_KEY_OVERRIDES, JSON.stringify(merged));
+        window.localStorage.setItem(STORAGE_KEY_SAVED_AT, stamp);
+      } catch {
+        // Ignore storage quota errors gracefully
+      }
+      return merged;
+    });
+  }, []);
+
+  const saveFacilities = useCallback((nextFacilities: ManagedFacility[]) => {
+    const cleanFac = cloneFacilities(nextFacilities);
+    const stamp = new Date().toISOString();
+    setFacilities(cleanFac);
+    setLastSavedAt(stamp);
+    try {
+      if (areFacilitiesEqual(cleanFac, DEFAULT_FACILITIES)) {
+        window.localStorage.removeItem(STORAGE_KEY_FACILITIES);
+      } else {
+        window.localStorage.setItem(STORAGE_KEY_FACILITIES, JSON.stringify(cleanFac));
+      }
+      window.localStorage.setItem(STORAGE_KEY_SAVED_AT, stamp);
+    } catch {
+      // Ignore storage quota errors gracefully
+    }
+  }, []);
+
+  const resetFacilities = useCallback(() => {
+    const stamp = new Date().toISOString();
+    setFacilities(cloneFacilities(DEFAULT_FACILITIES));
+    setLastSavedAt(stamp);
+    try {
+      window.localStorage.removeItem(STORAGE_KEY_FACILITIES);
+      window.localStorage.setItem(STORAGE_KEY_SAVED_AT, stamp);
+    } catch {
+      // Ignore
     }
   }, []);
 
@@ -969,12 +1025,29 @@ export function SiteContentProvider({ children }: { children: ReactNode }) {
       modifiedCount: Object.keys(overrides).length + (facilitiesChanged ? 1 : 0),
       lastSavedAt,
       saveOverrides: persistOverrides,
+      patchOverrides,
+      saveFacilities,
+      resetFacilities,
       saveAll,
       resetAll,
       exportJson,
       importJson,
     }),
-    [content, overrides, facilities, facilitiesChanged, lastSavedAt, persistOverrides, saveAll, resetAll, exportJson, importJson]
+    [
+      content,
+      overrides,
+      facilities,
+      facilitiesChanged,
+      lastSavedAt,
+      persistOverrides,
+      patchOverrides,
+      saveFacilities,
+      resetFacilities,
+      saveAll,
+      resetAll,
+      exportJson,
+      importJson,
+    ]
   );
 
   return <SiteContentContext.Provider value={value}>{children}</SiteContentContext.Provider>;
@@ -992,6 +1065,9 @@ export function useSiteContent(): SiteContentContextValue {
       modifiedCount: 0,
       lastSavedAt: null,
       saveOverrides: () => {},
+      patchOverrides: () => {},
+      saveFacilities: () => {},
+      resetFacilities: () => {},
       saveAll: () => {},
       resetAll: () => {},
       exportJson: () => '{}',

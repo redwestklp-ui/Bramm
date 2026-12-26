@@ -21,10 +21,7 @@ import {
   Tag,
   X,
 } from 'lucide-react';
-import {
-  APARTMENTS_CONTENT,
-  type ApartmentItem,
-} from '../data/apartmentsContent';
+import type { ApartmentItem } from '../data/apartmentsContent';
 import {
   addDaysIso,
   BOOKING_PAGE_CONTENT,
@@ -39,6 +36,8 @@ import {
   type ReceiptData,
 } from '../data/bookingPageContent';
 import { useSiteContent } from '../context/SiteContentContext';
+import { useApartments } from '../context/ApartmentsContext';
+import { usePeriodRules } from '../context/PeriodRulesContext';
 import {
   formatOfferDiscount,
   useOffers,
@@ -119,6 +118,14 @@ export function BookingPage({
   onActionNotice,
 }: BookingPageProps) {
   const { content } = useSiteContent();
+  const { getLocalizedApartments } = useApartments();
+  const {
+    isApartmentClosedOnDate,
+    hasClosureInRange,
+    getClosureForApartmentDate,
+    getNightlyPriceRule,
+    calculateStayPricing,
+  } = usePeriodRules();
   const { findCouponByCode, findBestAutoOffer, recordOfferUsage } = useOffers();
   const baseT = BOOKING_PAGE_CONTENT[lang];
   const liveB = content[lang].booking;
@@ -232,7 +239,10 @@ export function BookingPage({
       },
     },
   };
-  const apartments = APARTMENTS_CONTENT[lang].items;
+  const apartments = useMemo(
+    () => getLocalizedApartments(lang, { onlyEnabled: true }),
+    [getLocalizedApartments, lang]
+  );
   const BackArrow = isArabic ? ArrowRight : ArrowLeft;
   const ForwardArrow = isArabic ? ArrowLeft : ArrowRight;
   const PrevIcon = isArabic ? ChevronRight : ChevronLeft;
@@ -391,7 +401,12 @@ export function BookingPage({
     return Math.max(0, diffDaysIso(checkInIso, checkOutIso));
   }, [checkInIso, checkOutIso]);
 
-  const subtotalBeforeDiscount = totalNightlyPrice > 0 ? nights * totalNightlyPrice : 0;
+  const periodPricing = useMemo(
+    () => calculateStayPricing(selectedApartments, checkInIso, checkOutIso),
+    [calculateStayPricing, selectedApartments, checkInIso, checkOutIso]
+  );
+
+  const subtotalBeforeDiscount = periodPricing.subtotal;
 
   const activePromo = useMemo<{
     offer: ManagedOffer;
@@ -494,14 +509,30 @@ export function BookingPage({
     window.scrollTo({ top: 0, behavior: 'smooth' });
   }
 
+  function isAnySelectedClosedOnIso(dateIso: string): boolean {
+    if (selectedApartments.length === 0) return false;
+    return selectedApartments.some((apt) =>
+      isApartmentClosedOnDate(apt.number, apt.category, dateIso)
+    );
+  }
+
   function isAnySelectedBookedOnDay(year: number, month: number, day: number): boolean {
     if (selectedApartments.length === 0) return false;
-    return selectedApartments.some((apt) => isApartmentDateBooked(apt.number, year, month, day));
+    const iso = formatIsoDate(year, month, day);
+    return selectedApartments.some(
+      (apt) =>
+        isApartmentDateBooked(apt.number, year, month, day) ||
+        isApartmentClosedOnDate(apt.number, apt.category, iso)
+    );
   }
 
   function hasAnyBookedInRange(startIso: string, endIso: string): boolean {
     if (selectedApartments.length === 0) return true;
-    return selectedApartments.some((apt) => hasBookedDayInRange(apt.number, startIso, endIso));
+    return selectedApartments.some(
+      (apt) =>
+        hasBookedDayInRange(apt.number, startIso, endIso) ||
+        hasClosureInRange(apt.number, apt.category, startIso, endIso)
+    );
   }
 
   function handleChangeTargetCount(nextCount: number) {
@@ -680,7 +711,10 @@ export function BookingPage({
       checkInIso,
       checkOutIso,
       nights,
-      nightlyPrice: totalNightlyPrice,
+      nightlyPrice:
+        periodPricing.overriddenNightsCount > 0 && nights > 0
+          ? periodPricing.avgNightlyTotal
+          : totalNightlyPrice,
       originalTotal: subtotalBeforeDiscount,
       discountAmount,
       appliedOfferCode: activePromo?.offer.code || undefined,
@@ -1473,6 +1507,7 @@ export function BookingPage({
                       return <div key={`empty-${idx}`} aria-hidden="true" />;
                     }
                     const isPast = cell.iso < todayInfo.iso;
+                    const isClosed = !isPast && isAnySelectedClosedOnIso(cell.iso);
                     const isBooked = isAnySelectedBookedOnDay(calYear, calMonth, cell.day);
                     const isCheckIn = cell.iso === checkInIso;
                     const isCheckOut = cell.iso === checkOutIso;
@@ -1483,6 +1518,23 @@ export function BookingPage({
                       cell.iso < checkOutIso;
 
                     const isDisabled = isPast || isBooked;
+
+                    const singleDayPrice =
+                      !isPast && !isBooked && selectedApartments.length === 1
+                        ? getNightlyPriceRule(
+                            selectedApartments[0].number,
+                            selectedApartments[0].category,
+                            cell.iso
+                          )
+                        : null;
+                    const closureNote =
+                      isClosed && selectedApartments.length > 0
+                        ? selectedApartments
+                            .map((apt) =>
+                              getClosureForApartmentDate(apt.number, apt.category, cell.iso as string)
+                            )
+                            .find(Boolean)?.label
+                        : undefined;
 
                     let cellClasses =
                       'border-[#79BE8C] bg-[#EBF7EE] text-[#165528] hover:border-[#2F8046] hover:bg-[#DCF1E1] cursor-pointer';
@@ -1506,16 +1558,36 @@ export function BookingPage({
                         type="button"
                         disabled={isDisabled}
                         onClick={() => handleDayClick(cell.day as number, cell.iso as string)}
+                        title={
+                          closureNote
+                            ? isArabic
+                              ? `مغلق: ${closureNote}`
+                              : `Closed: ${closureNote}`
+                            : singleDayPrice
+                              ? `${singleDayPrice.nightlyRate} ${t.currency}${singleDayPrice.label ? ` · ${singleDayPrice.label}` : ''}`
+                              : undefined
+                        }
                         aria-label={`${cell.iso} — ${
-                          isBooked
-                            ? t.step2.legendBooked
-                            : isPast
-                              ? ''
-                              : t.step2.legendAvailable
+                          isClosed
+                            ? isArabic ? 'مغلق غير قابل للحجز' : 'Closed'
+                            : isBooked
+                              ? t.step2.legendBooked
+                              : isPast
+                                ? ''
+                                : t.step2.legendAvailable
                         }`}
                         className={`flex min-h-[46px] flex-col items-center justify-center rounded-xl border-2 text-[13.5px] font-bold tabular-nums transition-colors sm:min-h-[54px] sm:text-[15px] ${cellClasses}`}
                       >
                         <span>{cell.day}</span>
+                        {singleDayPrice && (
+                          <span
+                            className={`mt-0.5 text-[9px] font-extrabold leading-none tabular-nums sm:text-[10px] ${
+                              isCheckIn || isCheckOut ? 'text-[#3D2902]' : 'text-[#8F6309]'
+                            }`}
+                          >
+                            {singleDayPrice.nightlyRate}
+                          </span>
+                        )}
                       </button>
                     );
                   })}
@@ -1615,6 +1687,14 @@ export function BookingPage({
                     </p>
                   </div>
                 </div>
+
+                {periodPricing.overriddenNightsCount > 0 && nights > 0 && (
+                  <p className="mt-3 rounded-xl border border-[#C89119] bg-[#FBF3DC] px-3.5 py-2 text-center text-[12px] font-bold text-[#6B4A06]">
+                    {isArabic
+                      ? `تم تطبيق تسعيرة الفترة على ${periodPricing.overriddenNightsCount} من أصل ${nights} ليلة${periodPricing.appliedLabels.length > 0 ? ` (${periodPricing.appliedLabels.join(' · ')})` : ''}.`
+                      : `Custom period rate applied to ${periodPricing.overriddenNightsCount} of ${nights} night(s)${periodPricing.appliedLabels.length > 0 ? ` (${periodPricing.appliedLabels.join(' · ')})` : ''}.`}
+                  </p>
+                )}
 
                 <p className="mt-3 text-center text-[12px] font-medium text-[#64656B]">
                   {t.step2.previewNote}
@@ -1949,6 +2029,14 @@ export function BookingPage({
                       </p>
                     )}
                   </div>
+
+                  {periodPricing.overriddenNightsCount > 0 && nights > 0 && (
+                    <div className="mt-2.5 rounded-xl border border-[#C89119] bg-[#FBF3DC] px-3 py-2 text-[11.5px] font-bold text-[#5C4005]">
+                      {isArabic
+                        ? `تسعيرة فترة مطبّقة على ${periodPricing.overriddenNightsCount} ليلة${periodPricing.appliedLabels.length > 0 ? ` (${periodPricing.appliedLabels.join(' · ')})` : ''}`
+                        : `Period rate applied to ${periodPricing.overriddenNightsCount} night(s)`}
+                    </div>
+                  )}
 
                   {discountAmount > 0 && (
                     <div className="mt-2.5 space-y-1 px-1 text-[12.5px] font-bold">

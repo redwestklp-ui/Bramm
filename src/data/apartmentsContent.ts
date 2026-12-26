@@ -10,7 +10,8 @@ import bramAptFamilySalonImg from '../assets/images/bram_apt_family_salon_179815
 import bramAptBathroomImg from '../assets/images/bram_apt_bathroom_1798152743746.jpg';
 
 export type ApartmentLang = 'ar' | 'en';
-export type ApartmentCategory = 'all' | 'studio' | 'one-br' | 'two-br' | 'family';
+export type BuiltInApartmentCategory = 'studio' | 'one-br' | 'two-br' | 'family';
+export type ApartmentCategory = 'all' | BuiltInApartmentCategory | (string & {});
 
 export interface ApartmentPhoto {
   src: string;

@@ -11,6 +11,8 @@ import { ScrollControls } from './components/ScrollControls';
 import { AdminAuthModal } from './components/admin/AdminAuthModal';
 import { AdminPanel } from './components/admin/AdminPanel';
 import { SiteContentProvider } from './context/SiteContentContext';
+import { ApartmentsProvider } from './context/ApartmentsContext';
+import { PeriodRulesProvider } from './context/PeriodRulesContext';
 import { OffersProvider } from './context/OffersContext';
 import type { ContactLang } from './data/contactContent';
 import type { OfferItem } from './data/offersContent';
@@ -89,6 +91,8 @@ export default function App() {
 
   return (
     <SiteContentProvider>
+      <ApartmentsProvider>
+      <PeriodRulesProvider>
       <OffersProvider>
       {isAdminView ? (
         <AdminPanel
@@ -213,6 +217,8 @@ export default function App() {
         </div>
       )}
       </OffersProvider>
+      </PeriodRulesProvider>
+      </ApartmentsProvider>
     </SiteContentProvider>
   );
 }

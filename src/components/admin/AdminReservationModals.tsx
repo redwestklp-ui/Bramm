@@ -22,12 +22,12 @@ import {
   X,
 } from 'lucide-react';
 import {
-  ADMIN_APARTMENTS,
   type AdminLang,
   type AdminReservation,
   type PaymentStatus,
   type ReservationStatus,
 } from '../../data/adminMockData';
+import { useApartments } from '../../context/ApartmentsContext';
 
 /** Local YYYY-MM-DD formatter — avoids UTC timezone shift bugs in UTC+3 */
 export function toLocalDateStr(date: Date): string {
@@ -616,6 +616,7 @@ export function EditBookingModal({
   onSave: (saved: AdminReservation) => void;
 }) {
   const isAr = lang === 'ar';
+  const { adminRows: liveApartments } = useApartments();
 
   const [guestAr, setGuestAr] = useState('');
   const [phone, setPhone] = useState('');
@@ -632,8 +633,8 @@ export function EditBookingModal({
   const [error, setError] = useState<string | null>(null);
 
   const selectedApt = useMemo(
-    () => ADMIN_APARTMENTS.find((a) => a.number === aptNumber) ?? ADMIN_APARTMENTS[0],
-    [aptNumber]
+    () => liveApartments.find((a) => a.number === aptNumber) ?? liveApartments[0],
+    [liveApartments, aptNumber]
   );
 
   // Max guests strictly follows the selected apartment's capacity × number of apartments
@@ -664,17 +665,17 @@ export function EditBookingModal({
       setGuestAr('');
       setPhone('+966 5');
       setIdNumber('');
-      setAptNumber(ADMIN_APARTMENTS[0]?.number ?? 1);
+      setAptNumber(liveApartments[0]?.number ?? 1);
       setApartmentsCount(1);
-      setGuestCount(Math.min(2, ADMIN_APARTMENTS[0]?.guests ?? 2));
+      setGuestCount(Math.min(2, liveApartments[0]?.guests ?? 2));
       setCheckIn(toLocalDateStr(today));
       setCheckOut(toLocalDateStr(tom));
-      setPricePerNight(ADMIN_APARTMENTS[0]?.nightlyPrice ?? 420);
+      setPricePerNight(liveApartments[0]?.nightlyPrice ?? 420);
       setStatus('confirmed');
       setPayment('paid');
       setNotes('');
     }
-  }, [isOpen, mode, booking]);
+  }, [isOpen, mode, booking, liveApartments]);
 
   // Clamp guest count whenever selected apartment capacity shrinks
   useEffect(() => {
@@ -883,12 +884,12 @@ export function EditBookingModal({
                   onChange={(e) => {
                     const num = Number(e.target.value);
                     setAptNumber(num);
-                    const found = ADMIN_APARTMENTS.find((a) => a.number === num);
+                    const found = liveApartments.find((a) => a.number === num);
                     if (found) setPricePerNight(found.nightlyPrice);
                   }}
                   className={inputCls}
                 >
-                  {ADMIN_APARTMENTS.map((a) => (
+                  {liveApartments.map((a) => (
                     <option key={a.id} value={a.number}>
                       {isAr
                         ? `${a.nameAr} (${a.categoryAr} · سعة ${a.guests})`

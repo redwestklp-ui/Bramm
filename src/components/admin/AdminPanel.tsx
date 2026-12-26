@@ -2,20 +2,17 @@ import { useState } from 'react';
 import {
   Building2,
   CalendarDays,
+  CalendarRange,
   ChevronLeft,
   ChevronRight,
   ClipboardList,
   ConciergeBell,
   FileEdit,
   Globe,
-  KeyRound,
   LayoutDashboard,
   LogOut,
   ShieldCheck,
   Tag,
-  TrendingUp,
-  Users,
-  Wrench,
   X,
 } from 'lucide-react';
 import {
@@ -41,13 +38,10 @@ const SECTION_ICONS: Record<AdminSectionId, typeof LayoutDashboard> = {
   reservations: ClipboardList,
   calendar: CalendarDays,
   apartments: Building2,
-  pricing: TrendingUp,
-  guests: Users,
-  checkinout: KeyRound,
+  pricing: CalendarRange,
   offers: Tag,
   services: ConciergeBell,
   content: FileEdit,
-  housekeeping: Wrench,
 };
 
 /** Exact curved ivory wing + gleaming antique-gold arc matching Navbar.tsx */
@@ -282,7 +276,7 @@ export function AdminPanel({ onExit, onPreviewSite }: AdminPanelProps) {
             </span>
           </button>
           <p className="mt-2.5 text-center text-[11px] font-semibold text-[#4F5055]/60">
-            {isAr ? 'معاينة شكلية · برام 2027' : 'Visual Preview · Bram 2027'}
+            {isAr ? 'برام 2027' : 'Bram 2027'}
           </p>
         </div>
       </div>
@@ -329,10 +323,10 @@ export function AdminPanel({ onExit, onPreviewSite }: AdminPanelProps) {
 
             {/* Controls inside Gunmetal Capsule */}
             <div className="flex shrink-0 items-center gap-1.5 sm:gap-2.5 md:gap-3.5">
-              {/* Visual Preview Badge (desktop/tablet) */}
+              {/* Admin Badge (desktop/tablet) */}
               <span className="hidden items-center gap-1.5 rounded-full border border-[#C89119]/65 bg-[#3A3B3F]/88 px-3.5 py-1.5 text-[11.5px] font-bold text-[#F2D785] md:inline-flex">
                 <ShieldCheck className="h-3.5 w-3.5 text-[#EBC35F]" />
-                <span>{isAr ? 'لوحة الإدارة · معاينة شكلية' : 'Admin · Visual Preview'}</span>
+                <span>{isAr ? 'لوحة الإدارة' : 'Admin Panel'}</span>
               </span>
 
               {/* Language Switcher Pill matching Navbar */}

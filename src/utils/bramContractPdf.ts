@@ -272,6 +272,104 @@ async function resolveLogoAsset(url: string): Promise<ResolvedLogoAsset | null> 
 }
 
 /* ============================================================================
+   رسم شارة حالة الدفع على Canvas أصلي لتوسيط النص بدقة بكسلية مثالية 100%
+   ============================================================================ */
+interface RenderedBadgeAsset {
+  src: string;
+  width: number;
+  height: number;
+}
+
+function renderPaymentBadgeAsset(
+  label: string,
+  colors: { bg: string; border: string; text: string }
+): RenderedBadgeAsset {
+  const scale = 3;
+  const padX = 20;
+  const boxH = 30;
+  const borderW = 1.5;
+
+  const measureCanvas = document.createElement('canvas');
+  const mctx = measureCanvas.getContext('2d');
+  const fontSpec = '800 12px "Cairo", Tahoma, Arial, sans-serif';
+  let textW = 110;
+  if (mctx) {
+    mctx.font = fontSpec;
+    textW = Math.ceil(mctx.measureText(label).width);
+  }
+  const boxW = Math.max(136, textW + padX * 2);
+
+  const canvas = document.createElement('canvas');
+  canvas.width = boxW * scale;
+  canvas.height = boxH * scale;
+  const ctx = canvas.getContext('2d');
+  if (!ctx) {
+    return { src: '', width: boxW, height: boxH };
+  }
+  ctx.scale(scale, scale);
+
+  // Clean rounded rectangle background + border
+  const r = 10;
+  const x = borderW / 2;
+  const y = borderW / 2;
+  const w = boxW - borderW;
+  const h = boxH - borderW;
+  ctx.beginPath();
+  ctx.moveTo(x + r, y);
+  ctx.lineTo(x + w - r, y);
+  ctx.quadraticCurveTo(x + w, y, x + w, y + r);
+  ctx.lineTo(x + w, y + h - r);
+  ctx.quadraticCurveTo(x + w, y + h, x + w - r, y + h);
+  ctx.lineTo(x + r, y + h);
+  ctx.quadraticCurveTo(x, y + h, x, y + h - r);
+  ctx.lineTo(x, y + r);
+  ctx.quadraticCurveTo(x, y, x + r, y);
+  ctx.closePath();
+  ctx.fillStyle = colors.bg;
+  ctx.fill();
+  ctx.lineWidth = borderW;
+  ctx.strokeStyle = colors.border;
+  ctx.stroke();
+
+  // Exact optical vertical centering from real ink bounds (zero html2canvas offset!)
+  ctx.font = fontSpec;
+  ctx.fillStyle = colors.text;
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'alphabetic';
+  if ('direction' in ctx) {
+    (ctx as CanvasRenderingContext2D & { direction: string }).direction = 'rtl';
+  }
+  const tm = ctx.measureText(label);
+  const ascent = tm.actualBoundingBoxAscent || 9;
+  const descent = tm.actualBoundingBoxDescent || 3;
+  const baselineY = boxH / 2 + (ascent - descent) / 2;
+  ctx.fillText(label, boxW / 2, baselineY);
+
+  return {
+    src: canvas.toDataURL('image/png'),
+    width: boxW,
+    height: boxH,
+  };
+}
+
+function getPaymentBadgeColors(tone: BramContractData['paymentTone']): {
+  bg: string;
+  border: string;
+  text: string;
+} {
+  if (tone === 'paid') {
+    return { bg: '#EBF7EE', border: '#2F8046', text: '#165528' };
+  }
+  if (tone === 'partial') {
+    return { bg: '#FBF3DC', border: '#C89119', text: '#6B4A06' };
+  }
+  if (tone === 'refunded') {
+    return { bg: '#EFEFF1', border: '#7B7D85', text: '#3F4046' };
+  }
+  return { bg: '#FDEAEB', border: '#B8323F', text: '#8F212B' };
+}
+
+/* ============================================================================
    قالب HTML معزول تماماً (يُعرض داخل iframe لمنع تداخل Tailwind CSS)
    هوية برام: الرمادي المعدني الفاخر (#414145) + الذهبي المعتّق (#C89119 / #E6BF5A)
    استخدام جداول HTML نقية لمحاذاة مثالية 100% ومنع أي تشويه للحروف العربية
@@ -282,15 +380,6 @@ const buildBramContractHtml = (
 ): string => {
   const totalDisplay = data.totalAmount.toLocaleString('en-US');
   const rateDisplay = data.pricePerNight.toLocaleString('en-US');
-
-  const paymentColors =
-    data.paymentTone === 'paid'
-      ? { bg: '#EBF7EE', border: '#2F8046', text: '#165528' }
-      : data.paymentTone === 'partial'
-        ? { bg: '#FBF3DC', border: '#C89119', text: '#6B4A06' }
-        : data.paymentTone === 'refunded'
-          ? { bg: '#EFEFF1', border: '#7B7D85', text: '#3F4046' }
-          : { bg: '#FDEAEB', border: '#B8323F', text: '#8F212B' };
 
   const aptCountText = formatApartmentsAr(data.apartmentsCount);
   const nightsText = formatNightsAr(data.nightsCount);
@@ -336,14 +425,14 @@ const buildBramContractHtml = (
     }
     .gold-strip {
       width: 100%;
-      height: 8px;
+      height: 7px;
       background: linear-gradient(90deg, #9A6C08 0%, #E6BF5A 35%, #C89119 65%, #9A6C08 100%);
     }
     .header-band {
       width: 100%;
       background: #414145;
       border-bottom: 3px solid #C89119;
-      padding: 20px 30px;
+      padding: 14px 30px;
     }
     .header-table {
       width: 100%;
@@ -359,13 +448,13 @@ const buildBramContractHtml = (
       text-align: right;
       color: #EAE9E6;
       font-size: 11px;
-      line-height: 1.7;
+      line-height: 1.6;
     }
     .header-right .h-title {
       color: #FFFFFF;
-      font-size: 14px;
+      font-size: 13.5px;
       font-weight: 800;
-      margin-bottom: 3px;
+      margin-bottom: 2px;
     }
     .header-right .h-time {
       color: #F2CE6E;
@@ -378,22 +467,19 @@ const buildBramContractHtml = (
     }
     .logo-card {
       display: inline-block;
+      width: 170px;
+      height: 80px;
       background: #FFFFFF;
       border: 2px solid #C89119;
-      border-radius: 14px;
-      padding: 10px 16px;
+      border-radius: 12px;
       text-align: center;
-      line-height: 0;
-    }
-    .logo-img {
-      display: block;
-      margin: 0 auto;
-      border: 0;
+      vertical-align: middle;
+      line-height: 80px;
     }
     .logo-fallback {
       display: inline-block;
-      padding: 12px 10px;
-      font-size: 16px;
+      vertical-align: middle;
+      font-size: 15px;
       font-weight: 800;
       color: #26272B;
       line-height: 1.3;
@@ -404,34 +490,37 @@ const buildBramContractHtml = (
       direction: ltr;
       color: #EAE9E6;
       font-size: 11px;
-      line-height: 1.7;
+      line-height: 1.6;
     }
     .header-left .h-title {
       color: #EBC35F;
       font-size: 12px;
       font-weight: 800;
-      margin-bottom: 3px;
+      margin-bottom: 2px;
     }
     .header-left .h-ref {
       color: #FFFFFF;
-      font-size: 12.5px;
+      font-size: 12px;
       font-weight: 800;
       margin-top: 2px;
     }
     .content {
-      padding: 26px 32px 24px;
+      padding: 18px 32px 14px;
     }
-    .title-banner {
+    .title-wrap {
       width: 100%;
       background: #FFFFFF;
       border: 1.5px solid #C89119;
-      border-radius: 14px;
-      margin-bottom: 22px;
-      border-collapse: collapse;
+      border-radius: 12px;
+      margin-bottom: 14px;
       overflow: hidden;
     }
+    .title-banner {
+      width: 100%;
+      border-collapse: collapse;
+    }
     .title-banner td {
-      padding: 13px 20px;
+      padding: 10px 18px 12px;
       text-align: center;
       vertical-align: middle;
     }
@@ -441,29 +530,29 @@ const buildBramContractHtml = (
       background: #C89119;
     }
     .t-kicker {
-      font-size: 11px;
+      font-size: 10.5px;
       font-weight: 700;
       color: #8F6309;
-      margin-bottom: 2px;
+      margin-bottom: 1px;
     }
     .t-main {
-      font-size: 22px;
+      font-size: 20px;
       font-weight: 800;
       color: #26272B;
       line-height: 1.35;
     }
     .t-sub {
-      font-size: 11px;
+      font-size: 10.5px;
       font-weight: 600;
       color: #62646B;
-      margin-top: 3px;
+      margin-top: 2px;
     }
     .card {
       width: 100%;
       background: #FFFFFF;
       border: 1.5px solid #C4C5CA;
       border-radius: 12px;
-      margin-bottom: 20px;
+      margin-bottom: 14px;
       overflow: hidden;
     }
     .card-head {
@@ -473,9 +562,9 @@ const buildBramContractHtml = (
       border-collapse: collapse;
     }
     .card-head td {
-      padding: 10px 18px 12px;
+      padding: 7px 16px 9px;
       vertical-align: middle;
-      font-size: 13px;
+      font-size: 12.5px;
       font-weight: 800;
     }
     .card-head .ar {
@@ -486,7 +575,7 @@ const buildBramContractHtml = (
       color: #F2CE6E;
       text-align: left;
       direction: ltr;
-      font-size: 11.5px;
+      font-size: 11px;
       font-weight: 700;
     }
     .info-table {
@@ -498,11 +587,11 @@ const buildBramContractHtml = (
       background: #F9F9FA;
     }
     .info-table > tbody > tr > td {
-      padding: 11px 16px 13px;
+      padding: 7px 15px 9px;
       border-bottom: 1px solid #E4E4E7;
       vertical-align: middle;
-      font-size: 13px;
-      line-height: 1.45;
+      font-size: 12.5px;
+      line-height: 1.4;
     }
     .info-table > tbody > tr:last-child > td {
       border-bottom: none;
@@ -525,33 +614,12 @@ const buildBramContractHtml = (
       direction: ltr;
       font-weight: 700;
       color: #8F6309;
-      font-size: 11.5px;
+      font-size: 11px;
     }
     .ltr-num {
       direction: ltr;
       unicode-bidi: isolate;
       display: inline-block;
-    }
-    .badge-pay-table {
-      display: inline-table;
-      border-collapse: separate;
-      border-spacing: 0;
-      margin: 0 auto;
-      background: ${paymentColors.bg};
-      border: 1.5px solid ${paymentColors.border};
-      border-radius: 10px;
-    }
-    .badge-pay-cell {
-      padding: 3px 18px 8px;
-      text-align: center;
-      vertical-align: middle;
-      color: ${paymentColors.text};
-      font-size: 12px;
-      font-weight: 800;
-      line-height: 1.25;
-      white-space: nowrap;
-      border: 0;
-      background: transparent;
     }
     .stay-table {
       width: 100%;
@@ -562,35 +630,35 @@ const buildBramContractHtml = (
       background: #EFEFF1;
       border-bottom: 1.5px solid #D1D2D6;
       border-left: 1px solid #DCDEE2;
-      padding: 8px 6px 9px;
+      padding: 7px 6px 8px;
       text-align: center;
       vertical-align: middle;
-      font-size: 11.5px;
+      font-size: 11px;
       font-weight: 800;
       color: #34353A;
-      line-height: 1.4;
+      line-height: 1.35;
     }
     .stay-table th:last-child {
       border-left: none;
     }
     .stay-table th .th-en {
       display: block;
-      font-size: 10px;
+      font-size: 9.5px;
       font-weight: 700;
       color: #8F6309;
       direction: ltr;
-      margin-top: 2px;
+      margin-top: 1px;
     }
     .stay-table td {
       background: #FFFFFF;
       border-left: 1px solid #E4E4E7;
-      padding: 11px 6px 13px;
+      padding: 9px 6px 11px;
       text-align: center;
       vertical-align: middle;
-      font-size: 12.5px;
+      font-size: 12px;
       font-weight: 800;
       color: #232427;
-      line-height: 1.45;
+      line-height: 1.4;
     }
     .stay-table td:last-child {
       border-left: none;
@@ -600,11 +668,12 @@ const buildBramContractHtml = (
       border: 1.5px solid #C4C5CA;
       border-right: 5px solid #C89119;
       border-radius: 10px;
-      padding: 10px 15px 12px;
+      padding: 9px 15px 11px;
       margin-bottom: 14px;
       font-size: 11.5px;
       color: #3B3C40;
-      line-height: 1.65;
+      line-height: 1.55;
+      word-wrap: break-word;
     }
     .notes-box .n-title {
       font-weight: 800;
@@ -612,17 +681,20 @@ const buildBramContractHtml = (
       font-size: 11.5px;
       margin-bottom: 2px;
     }
-    .total-band {
+    .total-wrap {
       width: 100%;
       background: #414145;
       border: 2px solid #C89119;
       border-radius: 12px;
-      margin-top: 6px;
-      margin-bottom: 16px;
+      margin-top: 4px;
+      overflow: hidden;
+    }
+    .total-band {
+      width: 100%;
       border-collapse: collapse;
     }
     .total-band td {
-      padding: 18px 22px 20px;
+      padding: 15px 22px 17px;
       vertical-align: middle;
     }
     .tot-ar {
@@ -631,12 +703,12 @@ const buildBramContractHtml = (
     }
     .tot-ar .t-lbl {
       color: #FFFFFF;
-      font-size: 15px;
+      font-size: 14.5px;
       font-weight: 800;
     }
     .tot-ar .t-pay {
       color: #D9D8D4;
-      font-size: 11.5px;
+      font-size: 11px;
       font-weight: 600;
       margin-top: 3px;
     }
@@ -645,7 +717,7 @@ const buildBramContractHtml = (
       text-align: center;
       direction: ltr;
       color: #F2CE6E;
-      font-size: 27px;
+      font-size: 25px;
       font-weight: 800;
       white-space: nowrap;
     }
@@ -654,16 +726,16 @@ const buildBramContractHtml = (
       text-align: left;
       direction: ltr;
       color: #EBC35F;
-      font-size: 12.5px;
+      font-size: 12px;
       font-weight: 800;
     }
     .footer-wrap {
       position: absolute;
       left: 32px;
       right: 32px;
-      bottom: 24px;
+      bottom: 20px;
       border-top: 2px solid #C89119;
-      padding-top: 12px;
+      padding-top: 10px;
     }
     .footer-table {
       width: 100%;
@@ -695,12 +767,8 @@ const buildBramContractHtml = (
             <div class="h-time">الدخول: <span class="ltr-num">${data.checkInTime}</span> &nbsp;|&nbsp; المغادرة: <span class="ltr-num">${data.checkOutTime}</span></div>
           </td>
           <td class="header-center">
-            <div class="logo-card">
-              ${
-                logoAsset
-                  ? `<img class="logo-img" id="bram-contract-logo" src="${logoAsset.src}" width="${logoAsset.width}" height="${logoAsset.height}" alt="${data.brandNameEn}" />`
-                  : `<span class="logo-fallback">${data.brandNameEn}</span>`
-              }
+            <div class="logo-card" id="bram-logo-card">
+              ${logoAsset ? '' : `<span class="logo-fallback">${data.brandNameEn}</span>`}
             </div>
           </td>
           <td class="header-left">
@@ -714,17 +782,19 @@ const buildBramContractHtml = (
 
     <div class="content">
       <!-- Title Banner -->
-      <table class="title-banner">
-        <tr>
-          <td class="title-accent"></td>
-          <td>
-            <div class="t-kicker">وثيقة حجز وإيجار إلكترونية رسمية</div>
-            <div class="t-main">عقد إيجار شقة فندقية</div>
-            <div class="t-sub">Electronic Rental Contract &nbsp;•&nbsp; ${data.contractDate}</div>
-          </td>
-          <td class="title-accent"></td>
-        </tr>
-      </table>
+      <div class="title-wrap">
+        <table class="title-banner">
+          <tr>
+            <td class="title-accent"></td>
+            <td>
+              <div class="t-kicker">وثيقة حجز وإيجار إلكترونية رسمية</div>
+              <div class="t-main">عقد إيجار شقة فندقية</div>
+              <div class="t-sub">Electronic Rental Contract &nbsp;•&nbsp; ${data.contractDate}</div>
+            </td>
+            <td class="title-accent"></td>
+          </tr>
+        </table>
+      </div>
 
       <!-- Section 1: Contract & Payment Info -->
       <div class="card">
@@ -758,12 +828,8 @@ const buildBramContractHtml = (
             </tr>
             <tr>
               <td class="col-ar">حالة الدفع</td>
-              <td class="col-val">
-                <table class="badge-pay-table" align="center">
-                  <tr>
-                    <td class="badge-pay-cell">${data.paymentStatusTextAr} &nbsp;•&nbsp; ${data.paymentStatusTextEn}</td>
-                  </tr>
-                </table>
+              <td class="col-val" id="bram-payment-badge-slot" style="height: 46px;">
+                <span style="display:inline-block;width:136px;height:30px;"></span>
               </td>
               <td class="col-en">Payment Status</td>
             </tr>
@@ -845,16 +911,18 @@ const buildBramContractHtml = (
       }
 
       <!-- Total Summary Band -->
-      <table class="total-band">
-        <tr>
-          <td class="tot-ar">
-            <div class="t-lbl">الإجمالي النهائي للعقد</div>
-            <div class="t-pay">حالة الدفع: ${data.paymentStatusTextAr}</div>
-          </td>
-          <td class="tot-mid">${totalDisplay} ${data.currency}</td>
-          <td class="tot-en">TOTAL AMOUNT</td>
-        </tr>
-      </table>
+      <div class="total-wrap">
+        <table class="total-band">
+          <tr>
+            <td class="tot-ar">
+              <div class="t-lbl">الإجمالي النهائي للعقد</div>
+              <div class="t-pay">حالة الدفع: ${data.paymentStatusTextAr}</div>
+            </td>
+            <td class="tot-mid">${totalDisplay} ${data.currency}</td>
+            <td class="tot-en">TOTAL AMOUNT</td>
+          </tr>
+        </table>
+      </div>
     </div>
 
     <!-- Footer -->
@@ -918,7 +986,29 @@ export const generateBramContractPDF = async (
   overrides?: BramContractBrandOverrides
 ): Promise<Blob> => {
   const data = buildBramContractData(booking, overrides);
+
+  // Ensure parent page Cairo font is ready before drawing the badge on canvas
+  if (document.fonts) {
+    try {
+      await Promise.race([
+        document.fonts.load('800 12px "Cairo"'),
+        new Promise((r) => window.setTimeout(r, 3000)),
+      ]);
+      await Promise.race([
+        document.fonts.ready,
+        new Promise((r) => window.setTimeout(r, 3000)),
+      ]);
+    } catch {
+      // Safe fallback
+    }
+  }
+
   const logoAsset = await resolveLogoAsset(data.logoUrl);
+  const badgeColors = getPaymentBadgeColors(data.paymentTone);
+  const badgeAsset = renderPaymentBadgeAsset(
+    `${data.paymentStatusTextAr}  •  ${data.paymentStatusTextEn}`,
+    badgeColors
+  );
 
   const iframe = document.createElement('iframe');
   iframe.setAttribute('aria-hidden', 'true');
@@ -949,10 +1039,16 @@ export const generateBramContractPDF = async (
       throw new Error('Contract element missing inside iframe');
     }
 
+    const rootRect = element.getBoundingClientRect();
+    const logoCardEl = readyDoc.getElementById('bram-logo-card');
+    const logoCardRect = logoCardEl?.getBoundingClientRect() ?? null;
+    const badgeSlotEl = readyDoc.getElementById('bram-payment-badge-slot');
+    const badgeSlotRect = badgeSlotEl?.getBoundingClientRect() ?? null;
+
     const canvas = await html2canvas(element, {
       scale: 2,
       useCORS: true,
-      allowTaint: true,
+      allowTaint: false,
       logging: false,
       backgroundColor: '#F7F7F8',
       width: 794,
@@ -973,7 +1069,59 @@ export const generateBramContractPDF = async (
       compress: true,
     });
 
+    const pxToMmX = 210 / 794;
+    const pxToMmY = 297 / 1123;
+
+    // 1. Base rendered A4 contract background & Arabic tables
     pdf.addImage(imgData, 'PNG', 0, 0, 210, 297, undefined, 'FAST');
+
+    // 2. Stamp official Bram logo natively into PDF inside the gold-bordered white card
+    if (logoAsset && logoAsset.src && logoCardRect) {
+      const innerPadX = 12;
+      const innerPadY = 10;
+      const availW = Math.max(40, logoCardRect.width - innerPadX * 2);
+      const availH = Math.max(24, logoCardRect.height - innerPadY * 2);
+      const ratio = logoAsset.width / logoAsset.height;
+      let drawW = availW;
+      let drawH = drawW / ratio;
+      if (drawH > availH) {
+        drawH = availH;
+        drawW = drawH * ratio;
+      }
+      const xPx = logoCardRect.left - rootRect.left + (logoCardRect.width - drawW) / 2;
+      const yPx = logoCardRect.top - rootRect.top + (logoCardRect.height - drawH) / 2;
+      pdf.addImage(
+        logoAsset.src,
+        'PNG',
+        xPx * pxToMmX,
+        yPx * pxToMmY,
+        drawW * pxToMmX,
+        drawH * pxToMmY,
+        undefined,
+        'FAST'
+      );
+    }
+
+    // 3. Stamp pixel-centered payment status badge natively into PDF
+    if (badgeAsset.src && badgeSlotRect) {
+      const maxBadgeW = badgeSlotRect.width - 12;
+      const ratio = badgeAsset.width / badgeAsset.height;
+      const drawW = Math.min(badgeAsset.width, maxBadgeW);
+      const drawH = drawW / ratio;
+      const xPx = badgeSlotRect.left - rootRect.left + (badgeSlotRect.width - drawW) / 2;
+      const yPx = badgeSlotRect.top - rootRect.top + (badgeSlotRect.height - drawH) / 2;
+      pdf.addImage(
+        badgeAsset.src,
+        'PNG',
+        xPx * pxToMmX,
+        yPx * pxToMmY,
+        drawW * pxToMmX,
+        drawH * pxToMmY,
+        undefined,
+        'FAST'
+      );
+    }
+
     return pdf.output('blob');
   } finally {
     if (iframe.parentNode) {

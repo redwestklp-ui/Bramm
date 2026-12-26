@@ -106,8 +106,7 @@ function loadInitialOffers(): ManagedOffer[] {
             : 'all',
         categories: Array.isArray(item.categories)
           ? item.categories.filter(
-              (c): c is OfferTargetCategory =>
-                c === 'studio' || c === 'one-br' || c === 'two-br' || c === 'family'
+              (c): c is OfferTargetCategory => typeof c === 'string' && c.trim().length > 0 && c !== 'all'
             )
           : [],
         apartmentIds: Array.isArray(item.apartmentIds)

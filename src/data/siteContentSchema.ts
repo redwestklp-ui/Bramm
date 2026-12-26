@@ -239,13 +239,13 @@ export const CONTENT_SCHEMA: ContentSectionDef[] = [
     ],
   },
 
-  // 4. APARTMENTS & FACILITIES
+  // 4. APARTMENTS PAGE
   {
     id: 'suites',
-    titleAr: 'الشقق والمرافق',
-    titleEn: 'Suites & Facilities',
-    subtitleAr: 'نصوص صفحة الشقق والفلاتر ونافذة التفاصيل، والإدارة الكاملة للمرافق والخدمات.',
-    subtitleEn: 'Apartments catalog labels, filters, details modal, and full facilities management.',
+    titleAr: 'صفحة الشقق',
+    titleEn: 'Apartments Page',
+    subtitleAr: 'نصوص صفحة استعراض الشقق والفلاتر ونافذة تفاصيل الشقة فقط.',
+    subtitleEn: 'Apartments catalog labels, filters, and details modal texts only.',
     previewTarget: 'cars',
     groups: [
       {
@@ -301,20 +301,6 @@ export const CONTENT_SCHEMA: ContentSectionDef[] = [
           f('suites.modal.specLabels.bathrooms', 'تسمية دورات المياه', 'Spec: Bathrooms'),
           f('suites.modal.specLabels.beds', 'تسمية الأسرّة', 'Spec: Beds'),
           f('suites.modal.specLabels.kitchen', 'تسمية المطبخ', 'Spec: Kitchen'),
-        ],
-      },
-      {
-        id: 'suites-fac-header',
-        titleAr: 'تبويب وتنويه المرافق والخدمات',
-        titleEn: 'Facilities Tabs & Notice',
-        fields: [
-          f('suites.facilitiesTabs.apartments', 'نص تبويب الشقق', 'Apartments Tab'),
-          f('suites.facilitiesTabs.facilities', 'نص تبويب المرافق', 'Facilities Tab'),
-          f('suites.facilitiesNotice.title', 'عنوان تنويه المرافق', 'Notice Title'),
-          f('suites.facilitiesNotice.description', 'وصف تنويه المرافق', 'Notice Description', 'textarea', { rows: 2 }),
-          f('suites.facilitiesPreviewNote', 'الملاحظة التعريفية أسفل التنويه', 'Preview Note'),
-          f('suites.facilitiesEmptyTitle', 'عنوان حالة إخفاء كل المرافق', 'Empty Facilities Title'),
-          f('suites.facilitiesEmptySubtitle', 'وصف حالة إخفاء كل المرافق', 'Empty Facilities Subtitle', 'textarea', { rows: 2 }),
         ],
       },
     ],

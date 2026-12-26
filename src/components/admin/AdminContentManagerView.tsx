@@ -28,12 +28,9 @@ import {
 } from 'lucide-react';
 import {
   applyOverrides,
-  areFacilitiesEqual,
-  cloneFacilities,
   getValueAtPath,
   useSiteContent,
   type ContentOverridesMap,
-  type ManagedFacility,
 } from '../../context/SiteContentContext';
 import type { AdminLang } from '../../data/adminMockData';
 import {
@@ -43,7 +40,6 @@ import {
   type ContentSectionDef,
   type ContentSectionId,
 } from '../../data/siteContentSchema';
-import { AdminFacilitiesEditor } from './AdminFacilitiesEditor';
 
 export type ContentPreviewTarget = 'home' | 'cars' | 'offers' | 'contact' | 'booking';
 
@@ -58,9 +54,7 @@ type ConfirmModalState =
   | { kind: 'save' }
   | { kind: 'resetAll' }
   | { kind: 'resetSection' }
-  | { kind: 'resetFacilities' }
-  | { kind: 'discard' }
-  | { kind: 'deleteFacility'; facilityId: string; title: string };
+  | { kind: 'discard' };
 
 const OUTER_BOX =
   'rounded-2xl border-2 border-[#C6C0B4] bg-[#FAF9F6] p-4 sm:rounded-3xl sm:p-6';
@@ -104,11 +98,8 @@ export function AdminContentManagerView({
   const {
     defaults,
     overrides,
-    facilities,
-    defaultFacilities,
     lastSavedAt,
-    saveAll,
-    resetAll,
+    saveOverrides,
   } = useSiteContent();
 
   const [activeSection, setActiveSection] = useState<ContentSectionId>('home');
@@ -116,9 +107,6 @@ export function AdminContentManagerView({
   const [searchQuery, setSearchQuery] = useState('');
   const [showModifiedOnly, setShowModifiedOnly] = useState(false);
   const [draft, setDraft] = useState<ContentOverridesMap>(() => ({ ...overrides }));
-  const [draftFacilities, setDraftFacilities] = useState<ManagedFacility[]>(() =>
-    cloneFacilities(facilities)
-  );
   const [openGroups, setOpenGroups] = useState<Record<string, boolean>>({});
   const [confirmModal, setConfirmModal] = useState<ConfirmModalState | null>(null);
   const [toast, setToast] = useState<{ text: string; tone: 'ok' | 'warn' } | null>(null);
@@ -183,11 +171,10 @@ export function AdminContentManagerView({
     el.scrollBy({ left: delta, behavior: 'smooth' });
   }
 
-  // Sync draft when overrides or facilities change externally (e.g., resetAll)
+  // Sync draft when overrides change externally
   useEffect(() => {
     setDraft({ ...overrides });
-    setDraftFacilities(cloneFacilities(facilities));
-  }, [overrides, facilities]);
+  }, [overrides]);
 
   useEffect(() => {
     return () => {
@@ -242,30 +229,15 @@ export function AdminContentManagerView({
     };
   }, [defaults, overrides, draft]);
 
-  const hasFacilitiesUnsaved = useMemo(
-    () => !areFacilitiesEqual(draftFacilities, facilities),
-    [draftFacilities, facilities]
-  );
-
-  const facilitiesDraftModified = useMemo(
-    () => !areFacilitiesEqual(draftFacilities, defaultFacilities),
-    [draftFacilities, defaultFacilities]
-  );
-
-  const facilitiesSavedModified = useMemo(
-    () => !areFacilitiesEqual(facilities, defaultFacilities),
-    [facilities, defaultFacilities]
-  );
-
   const draftModifiedCount = useMemo(() => {
     let count = 0;
     for (const [k, v] of Object.entries(draft)) {
       if (v !== getValueAtPath(defaults, k)) count++;
     }
-    return count + (facilitiesDraftModified ? 1 : 0);
-  }, [defaults, draft, facilitiesDraftModified]);
+    return count;
+  }, [defaults, draft]);
 
-  const totalUnsavedCount = unsavedPaths.size + (hasFacilitiesUnsaved ? 1 : 0);
+  const totalUnsavedCount = unsavedPaths.size;
   const hasUnsaved = totalUnsavedCount > 0;
 
   // Per-section modified count badge
@@ -294,10 +266,8 @@ export function AdminContentManagerView({
         }
       }
     }
-    if (facilitiesDraftModified) map.suites.mod++;
-    if (hasFacilitiesUnsaved) map.suites.unsaved++;
     return map;
-  }, [defaults, draft, unsavedPaths, facilitiesDraftModified, hasFacilitiesUnsaved]);
+  }, [defaults, draft, unsavedPaths]);
 
   function updatePath(path: string, value: string) {
     const defVal = getValueAtPath(defaults, path);
@@ -323,7 +293,7 @@ export function AdminContentManagerView({
   }
 
   function executeSaveAll() {
-    saveAll(draft, draftFacilities);
+    saveOverrides(draft);
     setConfirmModal(null);
     notify(
       isAr
@@ -334,20 +304,31 @@ export function AdminContentManagerView({
 
   function executeDiscardDraft() {
     setDraft({ ...overrides });
-    setDraftFacilities(cloneFacilities(facilities));
     setConfirmModal(null);
     notify(isAr ? 'تم التراجع عن التعديلات غير المحفوظة' : 'Unsaved changes discarded', 'warn');
   }
 
   function executeResetAll() {
-    resetAll();
-    setDraft({});
-    setDraftFacilities(cloneFacilities(defaultFacilities));
+    // Preserve facility notice/tab texts managed inside Services & Facilities
+    const kept: ContentOverridesMap = {};
+    for (const [k, v] of Object.entries(overrides)) {
+      if (
+        k.includes('suites.facilitiesTabs.') ||
+        k.includes('suites.facilitiesNotice.') ||
+        k.includes('suites.facilitiesPreviewNote') ||
+        k.includes('suites.facilitiesEmptyTitle') ||
+        k.includes('suites.facilitiesEmptySubtitle')
+      ) {
+        kept[k] = v;
+      }
+    }
+    saveOverrides(kept);
+    setDraft(kept);
     setConfirmModal(null);
     notify(
       isAr
-        ? 'تمت استعادة جميع نصوص ومرافق الموقع إلى الأصلية بنجاح'
-        : 'All website texts and facilities restored to defaults'
+        ? 'تمت استعادة نصوص صفحات الموقع إلى الأصل (المرافق والخدمات محفوظة دون تغيير)'
+        : 'Website texts restored to defaults (Facilities & Services preserved)'
     );
   }
 
@@ -368,9 +349,6 @@ export function AdminContentManagerView({
       }
       return next;
     });
-    if (activeSection === 'suites') {
-      setDraftFacilities(cloneFacilities(defaultFacilities));
-    }
     setConfirmModal(null);
     notify(
       isAr
@@ -379,37 +357,12 @@ export function AdminContentManagerView({
     );
   }
 
-  function executeResetFacilities() {
-    setDraftFacilities(cloneFacilities(defaultFacilities));
-    setConfirmModal(null);
-    notify(
-      isAr
-        ? 'تمت استعادة المرافق والخدمات للأصل (اضغط حفظ ونشر للتأكيد)'
-        : 'Facilities restored to defaults (save to publish)'
-    );
-  }
-
-  function executeDeleteFacility(facilityId: string) {
-    setDraftFacilities((prev) => prev.filter((item) => item.id !== facilityId));
-    setConfirmModal(null);
-    notify(
-      isAr
-        ? 'تم حذف المرفق (اضغط حفظ ونشر لتطبيقه في الموقع)'
-        : 'Facility deleted (save to publish on site)',
-      'warn'
-    );
-  }
-
   function handleConfirmModalAction() {
     if (!confirmModal) return;
     if (confirmModal.kind === 'save') executeSaveAll();
     else if (confirmModal.kind === 'resetAll') executeResetAll();
     else if (confirmModal.kind === 'resetSection') executeResetSection();
-    else if (confirmModal.kind === 'resetFacilities') executeResetFacilities();
     else if (confirmModal.kind === 'discard') executeDiscardDraft();
-    else if (confirmModal.kind === 'deleteFacility') {
-      executeDeleteFacility(confirmModal.facilityId);
-    }
   }
 
   const normalizedQuery = searchQuery.trim().toLowerCase();
@@ -519,31 +472,6 @@ export function AdminContentManagerView({
     [visibleBlocks]
   );
 
-  const matchingFacilitiesCount = useMemo(() => {
-    if (!isSearching) return 0;
-    return draftFacilities.filter((item) => {
-      const hay = [
-        item.ar.title,
-        item.ar.categoryLabel,
-        item.ar.description,
-        item.ar.imageAlt,
-        ...item.ar.specs,
-        item.en.title,
-        item.en.categoryLabel,
-        item.en.description,
-        item.en.imageAlt,
-        ...item.en.specs,
-      ]
-        .join(' ')
-        .toLowerCase();
-      return hay.includes(normalizedQuery);
-    }).length;
-  }, [draftFacilities, isSearching, normalizedQuery]);
-
-  const showFacilitiesManager =
-    (!isSearching && activeSection === 'suites') ||
-    (isSearching && matchingFacilitiesCount > 0);
-
   return (
     <div className="min-w-0 space-y-5 overflow-x-clip pb-24 sm:space-y-6">
       {/* 1. EXECUTIVE KPI SUMMARY STRIP */}
@@ -554,9 +482,7 @@ export function AdminContentManagerView({
               num: '01',
               label: isAr ? 'إجمالي النصوص القابلة للتعديل' : 'Editable Texts',
               val: String(totalEditableCount),
-              sub: isAr
-                ? `عربي + إنجليزي + ${draftFacilities.length} مرفق`
-                : `AR + EN + ${draftFacilities.length} facilities`,
+              sub: isAr ? 'عربي + إنجليزي لجميع الصفحات' : 'AR + EN across all pages',
               icon: FileEdit,
             },
             {
@@ -564,10 +490,10 @@ export function AdminContentManagerView({
               label: isAr ? 'نصوص معدّلة عن الأصل' : 'Customized Fields',
               val: String(draftModifiedCount),
               sub:
-                savedModifiedCount > 0 || facilitiesSavedModified
+                savedModifiedCount > 0
                   ? isAr
-                    ? `${savedModifiedCount + (facilitiesSavedModified ? 1 : 0)} منشور فعلياً`
-                    : `${savedModifiedCount + (facilitiesSavedModified ? 1 : 0)} live published`
+                    ? `${savedModifiedCount} منشور فعلياً`
+                    : `${savedModifiedCount} live published`
                   : isAr
                     ? 'النصوص الافتراضية مفعّلة'
                     : 'Using defaults',
@@ -752,7 +678,7 @@ export function AdminContentManagerView({
             <button
               type="button"
               onClick={() => setConfirmModal({ kind: 'resetAll' })}
-              disabled={draftModifiedCount === 0 && savedModifiedCount === 0 && !facilitiesSavedModified}
+              disabled={draftModifiedCount === 0 && savedModifiedCount === 0}
               className="inline-flex min-h-[42px] w-full cursor-pointer items-center justify-center gap-1.5 whitespace-nowrap rounded-full border-2 border-[#DA8A91] bg-[#FDEAEB] px-4 py-1.5 text-[12.5px] font-bold text-[#8F212B] transition-opacity hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-40 sm:w-auto"
             >
               <RotateCcw className="h-3.5 w-3.5 shrink-0" strokeWidth={2.3} />
@@ -918,7 +844,7 @@ export function AdminContentManagerView({
       </div>
 
       {/* 4. EDITABLE GROUPS & FIELD CARDS */}
-      {visibleBlocks.length === 0 && !showFacilitiesManager ? (
+      {visibleBlocks.length === 0 ? (
         <div className={`${OUTER_BOX} flex flex-col items-center justify-center py-12 text-center`}>
           <Search className="h-9 w-9 text-[#C89119]" strokeWidth={1.8} />
           <p className="mt-3 text-[16px] font-extrabold text-[#232427]">
@@ -1132,31 +1058,6 @@ export function AdminContentManagerView({
               })}
             </div>
           ))}
-
-          {showFacilitiesManager && (
-            <AdminFacilitiesEditor
-              lang={lang}
-              editorLang={editorLang}
-              facilities={draftFacilities}
-              defaultFacilities={defaultFacilities}
-              searchQuery={searchQuery}
-              showModifiedOnly={showModifiedOnly}
-              onChangeFacilities={setDraftFacilities}
-              onRequestDelete={(fac) =>
-                setConfirmModal({
-                  kind: 'deleteFacility',
-                  facilityId: fac.id,
-                  title:
-                    (isAr ? fac.ar.title : fac.en.title) ||
-                    fac.ar.title ||
-                    fac.en.title ||
-                    (isAr ? 'هذا المرفق' : 'this facility'),
-                })
-              }
-              onRequestResetFacilities={() => setConfirmModal({ kind: 'resetFacilities' })}
-              onNotify={notify}
-            />
-          )}
         </div>
       )}
 
@@ -1211,11 +1112,11 @@ export function AdminContentManagerView({
             : confirmModal.kind === 'resetAll'
               ? {
                   title: isAr
-                    ? 'هل أنت متأكد من استعادة جميع النصوص والمرافق للأصل؟'
-                    : 'Restore all texts and facilities?',
+                    ? 'هل أنت متأكد من استعادة جميع نصوص الموقع للأصل؟'
+                    : 'Restore all website texts?',
                   desc: isAr
-                    ? 'سيتم مسح جميع التعديلات المخصصة وإعادة الموقع بالكامل إلى الصياغة والمرافق الأصلية.'
-                    : 'This will remove all custom edits and restore original texts and facilities.',
+                    ? 'سيتم مسح تعديلات النصوص هنا وإعادتها للأصل. بيانات وصور قسم الخدمات والمرافق لن تتأثر.'
+                    : 'This resets website text edits here. Services & Facilities will remain untouched.',
                   confirmText: isAr ? 'نعم، استعادة الكل' : 'Yes, Reset All',
                   icon: RotateCcw,
                   danger: true,
@@ -1232,41 +1133,17 @@ export function AdminContentManagerView({
                     icon: RotateCcw,
                     danger: true,
                   }
-                : confirmModal.kind === 'resetFacilities'
-                  ? {
-                      title: isAr
-                        ? 'هل أنت متأكد من استعادة المرافق والخدمات للأصل؟'
-                        : 'Restore default facilities?',
-                      desc: isAr
-                        ? 'ستعود المرافق الستة الأصلية بترتيبها وميزاتها الأساسية.'
-                        : 'This restores the 6 default facilities, order, and highlights.',
-                      confirmText: isAr ? 'نعم، استعادة المرافق' : 'Yes, Reset Facilities',
-                      icon: RotateCcw,
-                      danger: true,
-                    }
-                  : confirmModal.kind === 'discard'
-                    ? {
-                        title: isAr
-                          ? 'هل أنت متأكد من التراجع عن التعديلات غير المحفوظة؟'
-                          : 'Discard unsaved changes?',
-                        desc: isAr
-                          ? 'ستفقد جميع التغييرات التي قمت بها منذ آخر حفظ.'
-                          : 'All edits made since your last save will be discarded.',
-                        confirmText: isAr ? 'نعم، تراجع' : 'Yes, Discard',
-                        icon: AlertCircle,
-                        danger: true,
-                      }
-                    : {
-                        title: isAr
-                          ? `هل أنت متأكد من حذف «${confirmModal.title}»؟`
-                          : `Delete "${confirmModal.title}"?`,
-                        desc: isAr
-                          ? 'سيُزال هذا المرفق من القائمة ولن يظهر للزوار بعد الحفظ والنشر.'
-                          : 'This facility will be removed from the list once saved and published.',
-                        confirmText: isAr ? 'نعم، حذف المرفق' : 'Yes, Delete',
-                        icon: AlertCircle,
-                        danger: true,
-                      };
+                : {
+                    title: isAr
+                      ? 'هل أنت متأكد من التراجع عن التعديلات غير المحفوظة؟'
+                      : 'Discard unsaved changes?',
+                    desc: isAr
+                      ? 'ستفقد جميع التغييرات التي قمت بها منذ آخر حفظ.'
+                      : 'All edits made since your last save will be discarded.',
+                    confirmText: isAr ? 'نعم، تراجع' : 'Yes, Discard',
+                    icon: AlertCircle,
+                    danger: true,
+                  };
         const ModalIcon = meta.icon;
 
         return (

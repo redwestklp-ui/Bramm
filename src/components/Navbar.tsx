@@ -448,18 +448,13 @@ export function Navbar({
 
             <div className="flex flex-1 flex-col overflow-y-auto px-6 pt-5 pb-6">
               {/* Drawer Header */}
-              <div className="flex items-center justify-between border-b border-[#EFEBE3] pb-5">
-                <div className="flex flex-col">
-                  <img
-                    src="/assets/aistudio/image_21a0227c.png"
-                    alt="Bram Hotel & Suites"
-                    referrerPolicy="no-referrer"
-                    className="h-auto w-[124px] object-contain"
-                  />
-                  <span className="mt-1.5 text-[11.5px] font-bold text-[#9E6D08]">
-                    {navCopy.drawerMenuTitle}
-                  </span>
-                </div>
+              <div className="relative flex min-h-[48px] items-center justify-center border-b border-[#EFEBE3] pb-5">
+                <img
+                  src="/assets/aistudio/image_21a0227c.png"
+                  alt="Bram Hotel & Suites"
+                  referrerPolicy="no-referrer"
+                  className="h-auto w-[124px] object-contain"
+                />
                 <button
                   ref={drawerCloseRef}
                   type="button"
@@ -468,7 +463,7 @@ export function Navbar({
                     menuButtonRef.current?.focus();
                   }}
                   aria-label="إغلاق القائمة"
-                  className="alsadara-menu-btn h-10 w-10 shrink-0"
+                  className="alsadara-menu-btn absolute end-0 top-1/2 h-10 w-10 shrink-0 -translate-y-1/2"
                 >
                   <X className="h-5 w-5 text-[#EBC35F]" strokeWidth={2.2} />
                 </button>

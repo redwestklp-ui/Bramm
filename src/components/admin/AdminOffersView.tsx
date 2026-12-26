@@ -23,7 +23,7 @@ import {
   X,
 } from 'lucide-react';
 import type { AdminLang } from '../../data/adminMockData';
-import { APARTMENTS_CONTENT } from '../../data/apartmentsContent';
+import { useApartments } from '../../context/ApartmentsContext';
 import {
   formatOfferDiscount,
   useOffers,
@@ -39,13 +39,6 @@ interface AdminOffersViewProps {
 }
 
 type OfferFilterId = 'all' | 'coupon' | 'offer' | 'active' | 'paused';
-
-const CATEGORY_OPTIONS: { id: OfferTargetCategory; labelAr: string; labelEn: string }[] = [
-  { id: 'studio', labelAr: 'استوديو', labelEn: 'Studio' },
-  { id: 'one-br', labelAr: 'غرفة وصالة', labelEn: '1 Bedroom' },
-  { id: 'two-br', labelAr: 'غرفتان وصالة', labelEn: '2 Bedrooms' },
-  { id: 'family', labelAr: 'عائلية', labelEn: 'Family' },
-];
 
 function generateRandomCode(): string {
   const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
@@ -103,8 +96,18 @@ function copyTextFallback(text: string): boolean {
 export function AdminOffersView({ lang }: AdminOffersViewProps) {
   const isAr = lang === 'ar';
   const { offers, saveOffer, deleteOffer, toggleOfferActive, resetOffers } = useOffers();
+  const { getLocalizedApartments, categories: managedCategories } = useApartments();
 
-  const apartments = APARTMENTS_CONTENT[lang].items;
+  const apartments = useMemo(() => getLocalizedApartments(lang), [getLocalizedApartments, lang]);
+  const categoryOptions = useMemo(
+    () =>
+      managedCategories.map((c) => ({
+        id: c.id as OfferTargetCategory,
+        labelAr: c.ar,
+        labelEn: c.en,
+      })),
+    [managedCategories]
+  );
 
   const [query, setQuery] = useState('');
   const [filter, setFilter] = useState<OfferFilterId>('all');
@@ -238,7 +241,7 @@ export function AdminOffersView({ lang }: AdminOffersViewProps) {
     if (o.scope === 'categories') {
       if (o.categories.length === 0) return isAr ? 'لم تُحدد فئات' : 'No categories';
       const labels = o.categories.map((catId) => {
-        const found = CATEGORY_OPTIONS.find((c) => c.id === catId);
+        const found = categoryOptions.find((c) => c.id === catId);
         return found ? (isAr ? found.labelAr : found.labelEn) : catId;
       });
       return labels.join(isAr ? '، ' : ', ');
@@ -1110,7 +1113,7 @@ export function AdminOffersView({ lang }: AdminOffersViewProps) {
 
                 {editingOffer.scope === 'categories' && (
                   <div className="mt-3 grid grid-cols-2 gap-2">
-                    {CATEGORY_OPTIONS.map((cat) => {
+                    {categoryOptions.map((cat) => {
                       const checked = editingOffer.categories.includes(cat.id);
                       return (
                         <button
